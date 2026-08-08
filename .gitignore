@@ -24,6 +24,7 @@ test-results/
 
 # Claude
 .claude/settings.local.json
+.claude/internals/
 
 # Vercel
 .vercel
