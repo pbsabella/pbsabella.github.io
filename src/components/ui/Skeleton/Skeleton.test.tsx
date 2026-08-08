@@ -21,13 +21,13 @@ describe('Skeleton Component', () => {
     const { container } = render(<Skeleton width="50%" height="2rem" />);
     const el = container.firstChild as HTMLElement;
 
-    expect(el).toHaveStyle({ maxWidth: '50%', height: '2rem' });
+    expect(el).toHaveStyle({ maxWidth: '50%', height: '32px' });
   });
 
   it('uses default dimensions when no props are given', () => {
     const { container } = render(<Skeleton />);
     const el = container.firstChild as HTMLElement;
 
-    expect(el).toHaveStyle({ maxWidth: '100%', height: '1rem' });
+    expect(el).toHaveStyle({ maxWidth: '100%', height: '16px' });
   });
 });

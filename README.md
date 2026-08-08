@@ -199,7 +199,7 @@ npm run percy:test      # Visual regression check
 
 | File                   | Purpose                                       |
 | ---------------------- | --------------------------------------------- |
-| `vite.config.ts`       | Vite + Vitest config (aliases, test setup)    |
+| `vite.config.mts`      | Vite + Vitest config (aliases, test setup)    |
 | `tsconfig.json`        | TypeScript strict config                      |
 | `eslint.config.mjs`    | ESLint flat config (TS, React, A11y, Cypress) |
 | `stylelint.config.mjs` | CSS linting                                   |
