@@ -26,7 +26,7 @@ The strategy is built on the **Testing Trophy** model, prioritizing integration 
   - Context Providers (`src/context/**/*.{test,spec}.{ts,tsx}`)
   - Complex UI components with state
 - **Command:** `npm run test` (single run) or `npm run test:watch` (development)
-- **Speed:** <5 seconds for full suite
+- **Speed:** ~18s for full suite (jsdom, transform-heavy)
 
 ### Layer 3: End-to-End Tests (Cypress)
 
@@ -53,7 +53,7 @@ The strategy is built on the **Testing Trophy** model, prioritizing integration 
 
 - **Goal:** Track and enforce performance, accessibility, SEO scores
 - **Tools:** Lighthouse CLI (multi-route runner)
-- **Thresholds:** Performance ≥0.86 (warn), Accessibility/Best Practices/SEO = 100% (fail)
+- **Thresholds:** Performance ≥0.90 (warn), Accessibility = 1.0 (fail), Best Practices/SEO ≥0.90 (fail)
 - **Command:** `npm run lighthouse` (uses `npm run preview` under the hood)
 - **Quick check:** `npm run lighthouse:quick` (1 run per route)
 
@@ -73,15 +73,7 @@ The strategy is built on the **Testing Trophy** model, prioritizing integration 
 - **Goal:** Independently verify text contrast using computed style + alpha compositing across route/theme/brand combinations
 - **Tool:** Custom Node script (`scripts/manual-contrast-audit.mjs`)
 - **Command:** `npm run contrast:manual`
-- **Role:** Local diagnostic sweep for validation and triage, not a blocking CI gate
-
-## Tool Overlap (Concise)
-
-- **Cypress vs Lighthouse overlap:** Both can surface accessibility and runtime quality issues.
-- **Cypress strength:** User journey behavior and interaction correctness.
-- **Lighthouse strength:** Page-level audits (performance, SEO, best-practices, accessibility score trends).
-- **Current approach:** Keep both for confidence while the stack is stabilizing.
-- **Optimization note:** We will reduce overlap later by cherry-picking the best tool per check and removing duplicate gates where signal is redundant.
+- **Role:** Local diagnostic sweep for validation and triage, and a CI gate (blocks deploy via `jekyll.yml`)
 
 ---
 
@@ -102,26 +94,6 @@ To maintain velocity, apply this decision matrix:
 
 ---
 
-## 🛠 Local Development Workflow
-
-```bash
-# 1. Watch tests while coding
-npm run test:watch
-
-# 2. Interactive testing with Cypress UI
-npm run cypress:open
-
-# 3. Full E2E with local dev server
-npm run test:local
-
-# 4. Pre-deployment checks
-npm run build
-npm run type-check && npm run lint && npm run test
-npm run pw:smoke
-npm run contrast:manual
-npm run percy:test
-```
-
 ## 🚦 CI/CD Pipeline
 
 ### Main Workflow: `jekyll.yml`
@@ -133,7 +105,8 @@ Runs on push to `master` or pull requests. Deploys only after all stages pass.
 - Type checking, unit tests, linting
 - Lighthouse performance audits
 - Playwright smoke tests (Chromium, Firefox, WebKit)
-- Cypress E2E + Percy visual regression (only if `index.html`, `src/`, `public/`, or `package-lock.json` changed)
+- Cypress E2E: **not run in CI** — use `npm run test:local` locally
+- Percy visual regression: CI runs it only via manual `workflow_dispatch` with the `upload_percy_snapshots` flag (not path-triggered)
 
 ### Security: `codeql.yml`
 
@@ -157,7 +130,7 @@ Runs on push to `master` or pull requests. Deploys only after all stages pass.
 ### ❌ DON'T TEST
 
 - Third-party library behavior (Percy is enough for visual)
-- Styling details (Lighthouse CI + Percy handle this)
+- Styling details (Lighthouse CLI + Percy handle this)
 - Heading hierarchy (ESLint + Lighthouse handle this)
 - Link text/labels (ESLint a11y plugin handles this)
 - Built-in React/browser APIs
@@ -172,7 +145,7 @@ Accessibility is verified at multiple layers:
 | --------------- | ----------------- | --------------------------------------- |
 | **Static**      | ESLint (jsx-a11y) | Missing alt text, bad ARIA, semantics   |
 | **Interactive** | Cypress E2E       | Keyboard navigation, focus trapping     |
-| **Audit**       | Lighthouse CI     | Color contrast, WCAG violations via axe |
+| **Audit**       | Lighthouse CLI    | Color contrast, WCAG violations via axe |
 | **Smoke**       | Playwright        | Missing accessible names + landmark sanity |
 | **Diagnostic**  | Manual contrast script | Independent route/theme contrast verification |
 | **Visual**      | Percy             | Layout breaks that hurt readability     |
@@ -210,13 +183,6 @@ cy.percySnapshot('Homepage', { widths: [375, 768, 1280] });
 
 ---
 
-## 🎯 Coverage Goals
-
-- **Unit Tests:** 70%+ line coverage (quality > quantity)
-- **E2E Tests:** Critical user paths (≥80% flow coverage)
-- **Visual:** All public pages
-- **Lighthouse:** No regressions below thresholds
-
 ## ❓ FAQ
 
 **Q: Why skip unit tests for layout components?**
@@ -229,4 +195,4 @@ A: Use `cypress:open` for interactive debugging. Use `test:local` for final veri
 A: Only after intentional design changes. Use `npm run percy:baseline` and commit on master.
 
 **Q: What if Lighthouse fails?**
-A: Check the CLI output in `lighthouse/*.json`. Performance warnings won’t fail the build, but accessibility/best-practices/SEO errors will. Run `npm run lighthouse` locally to debug.
+A: Check the CLI output in `lighthouse-reports/*.json`. Performance warnings won’t fail the build, but accessibility/best-practices/SEO errors will. Run `npm run lighthouse` locally to debug.
