@@ -1,0 +1,65 @@
+name: Percy
+
+on:
+  issue_comment:
+    types: [created]
+  workflow_dispatch:
+    inputs:
+      upload_percy_snapshots:
+        description: 'Upload Percy snapshots for the current branch'
+        required: false
+        default: false
+        type: boolean
+      refresh_baseline:
+        description: 'Refresh the master baseline against production'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  # Trigger with a "/percy" comment on a pull request (or workflow_dispatch
+  # with upload_percy_snapshots=true). Free-tier friendly: never runs on
+  # ordinary pushes or merges.
+  percy:
+    name: Percy snapshots
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    if: |
+      (github.event_name == 'issue_comment' &&
+       contains(github.event.comment.body, '/percy') &&
+       github.event.issue.pull_request != null) ||
+      (github.event_name == 'workflow_dispatch' &&
+       inputs.upload_percy_snapshots)
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'issue_comment' ? format('refs/pull/{0}/head', github.event.issue.number) : github.ref }}
+
+      - uses: ./.github/actions/setup-repo
+
+      - name: Build production
+        run: npm run build
+
+      - name: Run Percy visual tests
+        run: npm run percy:test
+        env:
+          PERCY_TOKEN: ${{ secrets.PERCY_TOKEN }}
+
+  # Refresh the master baseline from the live production deployment.
+  percy-baseline:
+    name: Percy master baseline
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    if: github.event_name == 'workflow_dispatch' && inputs.refresh_baseline
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ./.github/actions/setup-repo
+
+      - name: Refresh Percy baseline from production
+        run: npm run percy:baseline
+        env:
+          PERCY_TOKEN: ${{ secrets.PERCY_TOKEN }}

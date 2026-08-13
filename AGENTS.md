@@ -68,7 +68,7 @@ See [TESTING_STRATEGY.md](TESTING_STRATEGY.md) for the full strategy and tool ma
 | --- | --- |
 | `npm run check` | Full build + quality + tests + perf |
 | `npm run check:quality` | type-check + lint + contrast |
-| `npm run check:tests` | unit + Cypress + Playwright |
+| `npm run check:tests` | unit + Playwright |
 | `npm run type-check` | `tsc --noEmit` (TS 7 native `tsc`) |
 | `npm run lint` | ESLint + Stylelint + custom CSS prefix/breakpoint checks |
 | `npm test` | Vitest unit/integration |
@@ -77,6 +77,6 @@ See [TESTING_STRATEGY.md](TESTING_STRATEGY.md) for the full strategy and tool ma
 
 ## Dependency Caveats (do not bump blindly)
 
-- ESLint is pinned to 9.x — `eslint-plugin-react` and `eslint-plugin-jsx-a11y` crash on ESLint 10; `eslint-plugin-cypress` stays at 6.x for the same reason.
+- ESLint is pinned to 9.x — `eslint-plugin-react` and `eslint-plugin-jsx-a11y` crash on ESLint 10.
 - TypeScript 7 runs as the native `tsc` binary via `@typescript/native`, while linting uses the TS 6 module (`typescript`) because `typescript-eslint` peer-caps below 7.
-- `npm audit` has 2 known advisories via `@percy/cli` (`fast-xml-parser`, `image-size`) with no upstream fix — do not override these.
+- `npm audit` has advisories via `@percy/cli` (`fast-xml-parser`, `image-size`) and `vercel`'s dependency tree (`path-to-regexp`, `@vercel/node`, etc.) with no safe upstream fix — do not override these.
