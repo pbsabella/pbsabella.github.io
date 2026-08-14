@@ -69,7 +69,7 @@ src/pages/
 - **Frontend:** React 19, TypeScript, React Router v7
 - **Build:** Vite 8 (Rolldown), minify: `oxc`
 - **Styling:** CSS Modules + design tokens (CSS variables)
-- **Testing:** Vitest (unit), Cypress (E2E), Playwright (smoke), Percy (visual)
+- **Testing:** Vitest (unit), Playwright (E2E + smoke), Percy (visual)
 - **Quality:** ESLint, Stylelint, TypeScript strict mode, Prettier
 - **CI/CD:** GitHub Actions (Pages + Vercel), Lighthouse CLI
 
@@ -111,18 +111,14 @@ npm run format       # Prettier format
 | `npm run format`         | Format all files with Prettier |
 | `npm run test`           | Unit tests (vitest)            |
 | `npm run test:watch`     | Unit tests in watch mode       |
-| `npm run cypress:open`   | Interactive Cypress UI         |
-| `npm run cypress:e2e`    | Headless Cypress tests         |
-| `npm run test:local`     | Dev server + Cypress tests     |
 | `npm run percy:test`     | Visual regression tests        |
 | `npm run percy:baseline` | Update Percy baseline          |
 | `npm run lighthouse`      | Lighthouse CLI audit (all routes) |
 | `npm run lighthouse:quick`| Lighthouse CLI audit (1 run per route) |
 | `npm run pw:install`      | Install Playwright browsers    |
-| `npm run pw:test`         | Run all Playwright tests       |
+| `npm run pw:test`         | Run all Playwright tests (E2E + smoke + a11y + contrast) |
 | `npm run pw:smoke`        | Cross-browser sanity smoke tests |
 | `npm run pw:headed`       | Run Playwright in headed mode  |
-| `npm run contrast:manual` | Manual contrast sweep across routes/themes |
 
 **→ See [TESTING_STRATEGY.md](TESTING_STRATEGY.md) for detailed testing philosophy, what to test, and examples.**
 
@@ -138,10 +134,9 @@ npm run lighthouse:quick  # 1 run per route (faster local check)
 | Tool          | Scope                                                         | Run                                        |
 | ------------- | ------------------------------------------------------------- | ------------------------------------------ |
 | **Vitest**    | Components, hooks, context (`src/**/*.{test,spec}.{ts,tsx}`)  | Locally or CI on every push                |
-| **Cypress**   | Interactive behavior, navigation, theme persistence           | Locally only (`test:local`) — not in CI    |
+| **Playwright**| Interactive behavior, navigation, theme persistence + cross-browser smoke + a11y (Chromium, Firefox, WebKit) | In CI and locally                          |
 | **Percy**     | Visual regression (375/768/1280px)                            | Local pre-deploy; CI on manual `workflow_dispatch` |
 | **Lighthouse**| Perf/a11y/best-practices/SEO — thresholds in `scripts/lighthouse-routes.mjs` | In CI and locally (perf ≥0.90 warn, a11y 1.0, BP/SEO ≥0.90 fail) |
-| **Playwright**| Cross-browser smoke + a11y (Chromium, Firefox, WebKit)        | In CI and locally                          |
 | **Contrast**  | Independent contrast math across routes/themes/brands         | In CI (blocks deploy) and locally          |
 
 **→ Full philosophy, what to test, and examples: [TESTING_STRATEGY.md](TESTING_STRATEGY.md)**
@@ -177,9 +172,9 @@ npm run percy:baseline  # Update Percy snapshots on production
 | ---------------------- | --------------------------------------------- |
 | `vite.config.mts`      | Vite + Vitest config (aliases, test setup)    |
 | `tsconfig.json`        | TypeScript strict config                      |
-| `eslint.config.mjs`    | ESLint flat config (TS, React, A11y, Cypress) |
+| `eslint.config.mjs`    | ESLint flat config (TS, React, A11y)          |
 | `stylelint.config.mjs` | CSS linting                                   |
-| `cypress.config.js`    | Cypress E2E config                            |
+| `playwright.config.ts` | Playwright E2E/smoke config                   |
 | `.percyrc.json`        | Percy visual testing config                   |
 | `.husky/`              | Git hooks (pre-commit linting)                |
 

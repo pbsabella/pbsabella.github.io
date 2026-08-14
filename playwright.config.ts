@@ -6,7 +6,7 @@ const BASE_URL = process.env.PLAYWRIGHT_BASE_URL ?? `http://127.0.0.1:${PORT}`;
 export default defineConfig({
   testDir: './playwright/smoke',
   fullyParallel: true,
-  timeout: 30_000,
+  timeout: 60_000,
   expect: {
     timeout: 6_000,
   },
@@ -20,15 +20,29 @@ export default defineConfig({
     screenshot: 'only-on-failure',
     video: 'off',
   },
-  webServer: {
-    command: `npm run preview -- --host 127.0.0.1 --port ${PORT}`,
-    url: BASE_URL,
-    timeout: 180_000,
-    reuseExistingServer: !process.env.CI,
-  },
+  // Point PLAYWRIGHT_BASE_URL at an external deployment (e.g. the Percy baseline
+  // run) to skip the local preview server entirely.
+  webServer: process.env.PLAYWRIGHT_BASE_URL
+    ? undefined
+    : {
+        command: `npm run preview -- --host 127.0.0.1 --port ${PORT}`,
+        url: BASE_URL,
+        timeout: 180_000,
+        reuseExistingServer: !process.env.CI,
+      },
   projects: [
     {
       name: 'chromium',
+      testIgnore: /contrast\.smoke\.spec\.ts/,
+      use: { ...devices['Desktop Chrome'] },
+    },
+    // The contrast sweep screenshots hundreds of elements per test; running it
+    // in the shared chromium pool saturates the CPU and causes timeouts. Give
+    // it a single worker so it runs serially without aborting on failure.
+    {
+      name: 'chromium-contrast',
+      testMatch: /contrast\.smoke\.spec\.ts/,
+      workers: 1,
       use: { ...devices['Desktop Chrome'] },
     },
     {

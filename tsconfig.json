@@ -26,10 +26,9 @@
       "@hooks/*": ["./src/hooks/*"],
       "@pages/*": ["./src/pages/*"],
       "@assets/*": ["./src/images/*"]
-    },
-    "types": ["cypress", "@percy/cypress", "@testing-library/cypress"],
+    }
   },
-  "include": ["src/**/*.ts", "src/**/*.tsx", "cypress/**/*.ts"],
+  "include": ["src/**/*.ts", "src/**/*.tsx"],
   "references": [
     {
       "path": "./tsconfig.node.json"

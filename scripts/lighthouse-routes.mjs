@@ -51,7 +51,7 @@ routes.forEach(({ path, name }) => {
   const url = `${baseUrl}/${path}`;
   const outputPath = join(outputDir, `${name}.json`);
   const command = [
-    'npx --yes lighthouse',
+    'npx lighthouse',
     `"${url}"`,
     '--preset=desktop',
     '--only-categories=performance,accessibility,best-practices,seo',

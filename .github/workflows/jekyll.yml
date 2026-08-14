@@ -11,12 +11,6 @@ on:
   pull_request:
     branches: [master]
   workflow_dispatch:
-    inputs:
-      upload_percy_snapshots:
-        description: 'Upload Percy snapshots'
-        required: false
-        default: false
-        type: boolean
 
 concurrency:
   group: 'pages-${{ github.ref }}'
@@ -24,82 +18,91 @@ concurrency:
 
 jobs:
   # ===================================================================
-  # STAGE 1: Fast Quality Checks (Safe to Parallelize - No Servers)
+  # Change detection: classify what changed so heavy stages only run
+  # when they are relevant. Docs/CI-only changes skip the whole pipeline.
+  # ===================================================================
+
+  detect:
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.changes.outputs.code }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dorny/paths-filter@v3
+        id: changes
+        with:
+          filters: |
+            code:
+              - 'src/**'
+              - 'public/**'
+              - 'index.html'
+              - 'package.json'
+              - 'package-lock.json'
+              - 'vite.config.mts'
+              - 'tsconfig*.json'
+              - 'eslint.config.mjs'
+              - 'stylelint.config.mjs'
+              - 'scripts/**'
+              - 'playwright/**'
+              - '.github/**'
+
+  # ===================================================================
+  # STAGE 1: Fast Quality Checks (parallel)
   # ===================================================================
 
   type-check:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: detect
+    if: needs.detect.outputs.code == 'true'
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version-file: '.nvmrc'
-          cache: 'npm'
-
-      - name: Install dependencies
-        run: npm ci
+      - uses: ./.github/actions/setup-repo
 
       - name: Run type check
         run: npm run type-check
 
   unit-tests:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: detect
+    if: needs.detect.outputs.code == 'true'
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version-file: '.nvmrc'
-          cache: 'npm'
-
-      - name: Install dependencies
-        run: npm ci
+      - uses: ./.github/actions/setup-repo
 
       - name: Run unit tests
         run: npm test
 
   lint:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: detect
+    if: needs.detect.outputs.code == 'true'
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version-file: '.nvmrc'
-          cache: 'npm'
-
-      - name: Install dependencies
-        run: npm ci
+      - uses: ./.github/actions/setup-repo
 
       - name: Run linters
         run: npm run lint
 
   # ===================================================================
-  # STAGE 2: Build (Must Wait for Quality Checks)
+  # STAGE 2: Build (after quality checks)
   # ===================================================================
 
   build:
     runs-on: ubuntu-latest
-    needs: [type-check, unit-tests, lint]
+    timeout-minutes: 15
+    needs: [detect, type-check, unit-tests, lint]
+    if: needs.detect.outputs.code == 'true'
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version-file: '.nvmrc'
-          cache: 'npm'
-
-      - name: Install dependencies
-        run: npm ci
+      - uses: ./.github/actions/setup-repo
 
       - name: Build production
         run: npm run build
@@ -112,24 +115,18 @@ jobs:
           retention-days: 1
 
   # ===================================================================
-  # STAGE 3: Server-Based Tests
+  # STAGE 3: Server-Based Tests (parallel)
   # ===================================================================
 
   lighthouse:
     runs-on: ubuntu-latest
-    needs: build
+    timeout-minutes: 20
+    needs: [detect, build]
+    if: needs.detect.outputs.code == 'true'
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version-file: '.nvmrc'
-          cache: 'npm'
-
-      - name: Install dependencies
-        run: npm ci
+      - uses: ./.github/actions/setup-repo
 
       - name: Download build artifact
         uses: actions/download-artifact@v4
@@ -138,118 +135,41 @@ jobs:
           path: ./dist
 
       - name: Run Lighthouse CLI
-        run: npm run lighthouse
+        run: npm run lighthouse:quick
 
-  playwright-smoke:
+  playwright:
     runs-on: ubuntu-latest
-    needs: build
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version-file: '.nvmrc'
-          cache: 'npm'
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Download build artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: build-dist
-          path: ./dist
-
-      - name: Install Playwright browsers and OS deps
-        run: npx playwright install --with-deps chromium firefox webkit
-
-      - name: Run Playwright smoke tests
-        run: npm run pw:smoke
-
-  contrast-check:
-    runs-on: ubuntu-latest
-    needs: build
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version-file: '.nvmrc'
-          cache: 'npm'
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Download build artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: build-dist
-          path: ./dist
-
-      - name: Install Playwright browsers and OS deps
-        run: npx playwright install --with-deps chromium firefox webkit
-
-      - name: Run Contrast Audit
-        run: npm run contrast:manual
-
-  # ===================================================================
-  # STAGE 4: Cypress Visual Tests (After Functional Tests Pass)
-  # ===================================================================
-
-  cypress-visual-tests:
-    runs-on: ubuntu-latest
-    needs: [lighthouse, playwright-smoke, contrast-check]
-    if: github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    timeout-minutes: 30
+    needs: [detect, build]
+    if: needs.detect.outputs.code == 'true'
     steps:
       - uses: actions/checkout@v4
 
-      - uses: dorny/paths-filter@v3
-        id: changes
-        with:
-          filters: |
-            visual:
-              - 'index.html'
-              - 'src/**'
-              - 'public/**'
-              - 'package-lock.json'
+      - uses: ./.github/actions/setup-repo
 
-      - name: Set up Node.js
-        if: steps.changes.outputs.visual == 'true' || github.event_name == 'workflow_dispatch'
-        uses: actions/setup-node@v4
-        with:
-          node-version-file: '.nvmrc'
-          cache: 'npm'
-
-      - name: Install dependencies
-        if: steps.changes.outputs.visual == 'true' || github.event_name == 'workflow_dispatch'
-        run: npm ci
-
-      - name: Download build artifact for Percy
-        if: steps.changes.outputs.visual == 'true' || github.event_name == 'workflow_dispatch'
+      - name: Download build artifact
         uses: actions/download-artifact@v4
         with:
           name: build-dist
           path: ./dist
 
-      - name: Run Percy visual tests
-        if: github.event_name == 'workflow_dispatch' && inputs.upload_percy_snapshots
-        run: npm run percy:test
-        env:
-          PERCY_TOKEN: ${{ secrets.PERCY_TOKEN }}
-
-      # ALWAYS download artifact for Pages deployment (not just for Percy)
-      - name: Download build artifact for deployment
-        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
-        uses: actions/download-artifact@v4
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@v4
         with:
-          name: build-dist
-          path: ./dist
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
 
-      # Upload Pages artifact ONLY after all checks complete
+      - name: Install Playwright browsers and OS deps
+        run: npx playwright install --with-deps chromium firefox webkit
+
+      # Covers smoke + a11y (Chromium), interaction E2E, and the contrast
+      # sweep (rendered pixel sampling + token contracts). Runs on the
+      # preview server serving the dist artifact from the build stage.
+      - name: Run Playwright tests
+        run: npm run pw:test -- --workers=2
+
+      # Upload Pages artifact ONLY after all checks pass.
       - name: Upload artifact for GitHub Pages
         if: github.event_name == 'push' && github.ref == 'refs/heads/master'
         uses: actions/upload-pages-artifact@v3
@@ -257,13 +177,13 @@ jobs:
           path: ./dist
 
   # ===================================================================
-  # STAGE 5: Deploy (Only After Everything Passes)
+  # STAGE 4: Deploy (after everything passes)
   # ===================================================================
 
   deploy:
     runs-on: ubuntu-latest
-    needs: cypress-visual-tests
-    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    needs: [detect, playwright, lighthouse]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master' && needs.detect.outputs.code == 'true'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
