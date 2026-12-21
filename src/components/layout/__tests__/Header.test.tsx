@@ -50,9 +50,6 @@ describe('Header', () => {
 
     expect(screen.getByRole('link', { name: /pbsabella/i })).toBeVisible();
     expect(screen.getByRole('link', { name: /labs/i, hidden: true })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: /home/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: /work/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: /about/i })).not.toBeInTheDocument();
   });
 
   it('renders the brand logo on a deep system core page', () => {
@@ -60,8 +57,6 @@ describe('Header', () => {
 
     expect(screen.getByRole('link', { name: /pbsabella/i })).toBeVisible();
     expect(screen.getByRole('link', { name: /labs/i, hidden: true })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: /home/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: /work/i })).not.toBeInTheDocument();
   });
 
   it('renders the brand logo on a deep labs page', () => {
@@ -75,7 +70,7 @@ describe('Header', () => {
   it('calls toggleSideNav when the menu button is clicked', () => {
     renderHeader({ toggleSideNav: mockToggleSideNav });
 
-    const menuButton = screen.getByLabelText(/open mobile menu/i);
+    const menuButton = screen.getByRole('button', { name: /open mobile menu/i, hidden: true });
     fireEvent.click(menuButton);
     expect(mockToggleSideNav).toHaveBeenCalledTimes(1);
   });

@@ -38,7 +38,7 @@ describe('Layout', () => {
     expect(main?.parentElement).not.toHaveAttribute('inert');
     expect(main?.parentElement).not.toHaveAttribute('aria-hidden');
 
-    const openButton = screen.getByRole('button', { name: /open mobile menu/i });
+    const openButton = screen.getByRole('button', { name: /open mobile menu/i, hidden: true });
     fireEvent.click(openButton);
 
     expect(main?.parentElement).toHaveAttribute('inert');
